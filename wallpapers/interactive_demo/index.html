@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interactive Constellation Demo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 20% 25%, #12203a 0%, #090e1a 55%, #05070d 100%);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: #e6f2ff;
+  }
+  canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .hud {
+    position: fixed;
+    right: 42px;
+    bottom: 68px;
+    text-align: right;
+    padding: 18px 24px;
+    border-radius: 18px;
+    background: rgba(15, 25, 45, 0.32);
+    border: 1px solid rgba(125, 200, 255, 0.22);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+    transition: border-color 0.25s ease, transform 0.2s ease;
+    cursor: pointer;
+  }
+  .hud:hover {
+    border-color: rgba(125, 215, 255, 0.55);
+    transform: translateY(-2px);
+  }
+  .time {
+    font-size: 52px;
+    font-weight: 300;
+    letter-spacing: 2px;
+    line-height: 1.05;
+  }
+  .date {
+    margin-top: 6px;
+    font-size: 14px;
+    opacity: 0.78;
+    text-transform: capitalize;
+  }
+  .hint {
+    margin-top: 10px;
+    font-size: 11px;
+    opacity: 0.55;
+    letter-spacing: 0.4px;
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="hud" id="hud" title="Кликните, чтобы сменить цветовую тему">
+  <div class="time" id="clock">00:00</div>
+  <div class="date" id="date"></div>
+  <div class="hint" id="themeHint">Клик по столу: волна • Клик по часам: тема</div>
+</div>
+
+<script>
+(function () {
+  var canvas = document.getElementById('scene');
+  var ctx = canvas.getContext('2d', { alpha: false });
+  var hud = document.getElementById('hud');
+  var clockEl = document.getElementById('clock');
+  var dateEl = document.getElementById('date');
+
+  var themes = [
+    { bg1: '#12203a', bg2: '#070b14', accent: '90, 200, 255', spark: '160, 235, 255' },
+    { bg1: '#231438', bg2: '#090612', accent: '190, 125, 255', spark: '255, 160, 235' },
+    { bg1: '#0e2a28', bg2: '#050d0e', accent: '75, 230, 185', spark: '165, 255, 225' },
+    { bg1: '#2b1815', bg2: '#0d0707', accent: '255, 145, 95', spark: '255, 210, 150' }
+  ];
+  var themeIdx = 0;
+
+  var W = 0, H = 0, dpr = 1;
+  var particles = [];
+  var ripples = [];
+  var sparks = [];
+  var mouse = { x: -9999, y: -9999, active: false };
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    var targetCount = Math.max(45, Math.min(95, Math.floor((W * H) / 24000)));
+    while (particles.length < targetCount) {
+      particles.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        vx: (Math.random() - 0.5) * 0.45,
+        vy: (Math.random() - 0.5) * 0.45,
+        r: 1.4 + Math.random() * 1.8
+      });
+    }
+    if (particles.length > targetCount) particles.length = targetCount;
+  }
+
+  function updateClock() {
+    var now = new Date();
+    var hh = String(now.getHours()).padStart(2, '0');
+    var mm = String(now.getMinutes()).padStart(2, '0');
+    clockEl.textContent = hh + ':' + mm;
+    try {
+      dateEl.textContent = now.toLocaleDateString('ru-RU', {
+        weekday: 'long', day: 'numeric', month: 'long'
+      });
+    } catch (e) {
+      dateEl.textContent = now.toDateString();
+    }
+  }
+
+  function spawnPulse(x, y) {
+    ripples.push({ x: x, y: y, r: 8, maxR: 220, alpha: 0.85 });
+    for (var i = 0; i < 14; i++) {
+      var a = (Math.PI * 2 * i) / 14 + (Math.random() - 0.5) * 0.25;
+      var spd = 1.6 + Math.random() * 3.2;
+      sparks.push({
+        x: x, y: y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        life: 1.0,
+        size: 1.5 + Math.random() * 2.0
+      });
+    }
+    for (var j = 0; j < particles.length; j++) {
+      var p = particles[j];
+      var dx = p.x - x, dy = p.y - y;
+      var dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist > 1 && dist < 210) {
+        var force = (1 - dist / 210) * 3.4;
+        p.vx += (dx / dist) * force;
+        p.vy += (dy / dist) * force;
+      }
+    }
+  }
+
+  window.addEventListener('mousemove', function (e) {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+    mouse.active = true;
+  });
+
+  window.addEventListener('mousedown', function (e) {
+    if (e.target && e.target.closest && e.target.closest('#hud')) return;
+    spawnPulse(e.clientX, e.clientY);
+  });
+
+  hud.addEventListener('mousedown', function (e) {
+    e.stopPropagation();
+    themeIdx = (themeIdx + 1) % themes.length;
+    spawnPulse(e.clientX, e.clientY);
+  });
+
+  function draw() {
+    var t = themes[themeIdx];
+    var grad = ctx.createRadialGradient(W * 0.22, H * 0.25, 20, W * 0.5, H * 0.5, Math.max(W, H) * 0.9);
+    grad.addColorStop(0, t.bg1);
+    grad.addColorStop(1, t.bg2);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      if (mouse.active) {
+        var dx = mouse.x - p.x;
+        var dy = mouse.y - p.y;
+        var d2 = dx * dx + dy * dy;
+        if (d2 < 32000 && d2 > 4) {
+          var d = Math.sqrt(d2);
+          p.vx += (dx / d) * 0.028;
+          p.vy += (dy / d) * 0.028;
+        }
+      }
+
+      p.vx *= 0.992;
+      p.vy *= 0.992;
+      var spd = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+      if (spd < 0.18) {
+        p.vx += (Math.random() - 0.5) * 0.04;
+        p.vy += (Math.random() - 0.5) * 0.04;
+      } else if (spd > 4.2) {
+        p.vx = (p.vx / spd) * 4.2;
+        p.vy = (p.vy / spd) * 4.2;
+      }
+
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.x < -10) p.x = W + 10;
+      else if (p.x > W + 10) p.x = -10;
+      if (p.y < -10) p.y = H + 10;
+      else if (p.y > H + 10) p.y = -10;
+    }
+
+    ctx.lineWidth = 1;
+    var maxDist = 145;
+    for (var a = 0; a < particles.length; a++) {
+      var pa = particles[a];
+      for (var b = a + 1; b < particles.length; b++) {
+        var pb = particles[b];
+        var ddx = pa.x - pb.x;
+        var ddy = pa.y - pb.y;
+        var distSq = ddx * ddx + ddy * ddy;
+        if (distSq < maxDist * maxDist) {
+          var alpha = (1 - Math.sqrt(distSq) / maxDist) * 0.28;
+          ctx.strokeStyle = 'rgba(' + t.accent + ',' + alpha.toFixed(3) + ')';
+          ctx.beginPath();
+          ctx.moveTo(pa.x, pa.y);
+          ctx.lineTo(pb.x, pb.y);
+          ctx.stroke();
+        }
+      }
+      if (mouse.active) {
+        var mx = pa.x - mouse.x, my = pa.y - mouse.y;
+        var mdSq = mx * mx + my * my;
+        if (mdSq < 180 * 180) {
+          var mAlpha = (1 - Math.sqrt(mdSq) / 180) * 0.48;
+          ctx.strokeStyle = 'rgba(' + t.spark + ',' + mAlpha.toFixed(3) + ')';
+          ctx.beginPath();
+          ctx.moveTo(pa.x, pa.y);
+          ctx.lineTo(mouse.x, mouse.y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    ctx.fillStyle = 'rgba(' + t.spark + ', 0.85)';
+    for (var k = 0; k < particles.length; k++) {
+      var pt = particles[k];
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (var r = ripples.length - 1; r >= 0; r--) {
+      var rp = ripples[r];
+      rp.r += 4.2;
+      rp.alpha *= 0.945;
+      if (rp.alpha < 0.02 || rp.r > rp.maxR) {
+        ripples.splice(r, 1);
+        continue;
+      }
+      ctx.strokeStyle = 'rgba(' + t.spark + ',' + rp.alpha.toFixed(3) + ')';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    for (var s = sparks.length - 1; s >= 0; s--) {
+      var sp = sparks[s];
+      sp.x += sp.vx;
+      sp.y += sp.vy;
+      sp.vx *= 0.96;
+      sp.vy *= 0.96;
+      sp.life -= 0.024;
+      if (sp.life <= 0) {
+        sparks.splice(s, 1);
+        continue;
+      }
+      ctx.fillStyle = 'rgba(' + t.spark + ',' + sp.life.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.size * sp.life, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    window.requestAnimationFrame(draw);
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  updateClock();
+  setInterval(updateClock, 5000);
+  window.requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
