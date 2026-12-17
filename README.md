@@ -1,4 +1,4 @@
-# LiteWebWallpaper 1.0
+# LiteWebWallpaper
 
 Свободное приложение для установки локальных живых и статичных обоев рабочего
 стола Windows. Целевая платформа — x64, Windows 10 22H2 / Windows 11;
