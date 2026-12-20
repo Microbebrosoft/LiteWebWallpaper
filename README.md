@@ -20,7 +20,7 @@
 
 В папке [`wallpapers`](wallpapers/) есть интерактивная демонстрация и
 [`NG_liquid_glass.html`](wallpapers/NG_liquid_glass.html) с обратным отсчётом
-до праздников РФ.
+до праздников.
 
 Сборка автономна: внешние Edge, Chrome, Brave и WebView2 не требуются. Архив
 содержит .NET 10 LTS, CEF (Chromium), LibVLC и локальные DLL Visual C++ для x64.
