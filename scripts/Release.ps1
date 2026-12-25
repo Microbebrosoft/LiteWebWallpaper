@@ -16,6 +16,7 @@ if (Test-Path $dist) { Remove-Item -Recurse -Force $dist }
 New-Item $dist -ItemType Directory | Out-Null
 dotnet publish LiteWebWallpaper.csproj -c Release -r win-x64 --self-contained true -o $publish
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
+& (Join-Path $PSScriptRoot 'CefDeps.ps1') -Manifest (Join-Path $publish 'LiteWebWallpaper.deps.json')
 foreach ($locale in 'ru','en-US','en-GB') {
   if (-not (Test-Path -LiteralPath (Join-Path $publish "locales\$locale.pak"))) { throw "Missing CEF locale: $locale" }
 }
@@ -51,7 +52,7 @@ if (-not $VCRedistDir -or -not (Test-Path (Join-Path $VCRedistDir 'vcruntime140.
 }
 Copy-Item (Join-Path $VCRedistDir '*.dll') $publish
 foreach ($f in @('LiteWebWallpaper.exe','coreclr.dll','libcef.dll','CefSharp.Core.Runtime.dll',
-                 'CefSharp.BrowserSubprocess.exe','CefSharp.BrowserSubprocess.runtimeconfig.json',
+                 'CefSharp.BrowserSubprocess.exe','CefSharp.BrowserSubprocess.runtimeconfig.json','CefSharp.BrowserSubprocess.deps.json',
                  'vcruntime140.dll','msvcp140.dll','libvlc\win-x64\libvlc.dll')) {
   if (-not (Test-Path (Join-Path $publish $f))) { throw "Missing $f" }
 }

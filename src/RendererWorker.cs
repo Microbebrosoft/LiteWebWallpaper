@@ -33,6 +33,10 @@ internal static class RendererWorker
             WallpaperScheme scheme = null;
             if (Formats.IsWeb(options.Path))
             {
+                // Raw SDK builds may lack the helper manifest. In that case hostfxr
+                // misreads --type as an application name if coreclr.dll is in the CWD.
+                if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "CefSharp.BrowserSubprocess.deps.json")))
+                    Environment.CurrentDirectory = options.SessionDir;
                 scheme = new WallpaperScheme(options.Path);
                 var settings = new CefSettings
                 {

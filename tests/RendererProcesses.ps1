@@ -35,7 +35,8 @@ try {
 }
 $pipe = [IO.Pipes.NamedPipeServerStream]::new($id, 'InOut', 1, 'Byte', 'Asynchronous, CurrentUserOnly')
 try {
-    $worker = Start-Process -FilePath (Join-Path $root 'LiteWebWallpaper.exe') -ArgumentList '--renderer',$id -WindowStyle Hidden -PassThru
+    # Match Explorer's working directory. Running from the source tree masks .NET host resolution errors.
+    $worker = Start-Process -FilePath (Join-Path $root 'LiteWebWallpaper.exe') -WorkingDirectory $root -ArgumentList '--renderer',$id -WindowStyle Hidden -PassThru
     if (!$pipe.WaitForConnectionAsync().Wait(12000)) { throw 'Worker connection timeout' }
     $writer = [IO.StreamWriter]::new($pipe,[Text.UTF8Encoding]::new($false))
     $writer.AutoFlush = $true
