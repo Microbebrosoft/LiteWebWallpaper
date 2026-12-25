@@ -6,15 +6,20 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PlatformTarget>x64</PlatformTarget>
+    <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
+    <VlcWindowsArm64Enabled>false</VlcWindowsArm64Enabled>
     <SelfContained>true</SelfContained>
     <RuntimeFrameworkVersion>10.0.16</RuntimeFrameworkVersion>
     <PublishSingleFile>false</PublishSingleFile>
     <PublishTrimmed>false</PublishTrimmed>
+    <SatelliteResourceLanguages>ru;en;en-US;en-GB</SatelliteResourceLanguages>
     <ApplicationIcon>src/app.ico</ApplicationIcon>
     <ApplicationManifest>src/app.manifest</ApplicationManifest>
     <AssemblyName>LiteWebWallpaper</AssemblyName>
     <RootNamespace>LiteWebWallpaper</RootNamespace>
-    <Version>1.0</Version>
+    <Version>1.2</Version>
+    <!-- Do not embed the build machine's absolute PDB path in distributed binaries. -->
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <InformationalVersion>$(Version)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
@@ -32,4 +37,20 @@
     <Content Include="licenses/**/*" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="README.md;LICENSE;THIRD-PARTY-NOTICES.md" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- CefSharp adds its language packs as Content, separate from .NET satellites. -->
+  <Target Name="FilterCefLocales" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <Content Remove="@(CefRuntimeWin64Locales)"
+               Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('%(CefRuntimeWin64Locales.Filename)', '^(ru|en-US|en-GB)(_|$)'))" />
+    </ItemGroup>
+  </Target>
+  <!-- The standalone CefSharp apphost uses the same local .NET runtime as the tray. -->
+  <Target Name="CefHelperRuntime" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName).runtimeconfig.json"
+          DestinationFiles="$(TargetDir)CefSharp.BrowserSubprocess.runtimeconfig.json" />
+  </Target>
+  <Target Name="PublishCefHelperRuntime" AfterTargets="Publish">
+    <Copy SourceFiles="$(PublishDir)$(AssemblyName).runtimeconfig.json"
+          DestinationFiles="$(PublishDir)CefSharp.BrowserSubprocess.runtimeconfig.json" />
+  </Target>
 </Project>

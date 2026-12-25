@@ -9,9 +9,9 @@ Unicode true
   !define PUBLISH_DIR "..\dist\portable"
 !endif
 !ifndef OUT_FILE
-  !define OUT_FILE "..\dist\LiteWebWallpaper-Setup-win-x64.exe"
+  !define OUT_FILE "..\dist\LiteWebWallpaper-Setup.exe"
 !endif
-Name "LiteWebWallpaper ${APP_VERSION}"
+Name "LiteWebWallpaper"
 OutFile "${OUT_FILE}"
 InstallDir "$LOCALAPPDATA\Programs\LiteWebWallpaper"
 RequestExecutionLevel user

@@ -26,9 +26,12 @@ internal static class WebRuntime
             if (paused) return;
             if (fps && last && ts - last < 1000/fps - 1.5) { schedule(); return; }
             last = ts;
-            const batch = [...pending.entries()];
-            for (const [id, fn] of batch) {
-              if (!pending.delete(id)) continue;
+            // Map preserves insertion order. Callbacks added during this tick belong to the next frame.
+            const lastId = seq;
+            for (const id of pending.keys()) {
+              if (id > lastId) break;
+              const fn = pending.get(id);
+              pending.delete(id);
               try { fn(ts); } catch (e) { console.error(e); }
             }
             schedule();

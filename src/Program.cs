@@ -13,11 +13,6 @@ namespace LiteWebWallpaper
         [STAThread]
         private static void Main(string[] args)
         {
-            if (args.Any(arg => arg.StartsWith("--type=", StringComparison.Ordinal)))
-            {
-                Environment.Exit(CefSharp.BrowserSubprocess.SelfHost.Main(args));
-                return;
-            }
             NativeMethods.TryEnablePerMonitorDpiAwareness();
             if (args.Length == 2 && args[0] == "--renderer")
             {
@@ -143,7 +138,6 @@ namespace LiteWebWallpaper
             _monitorTimer = new System.Windows.Forms.Timer();
             _monitorTimer.Interval = 500;
             _monitorTimer.Tick += OnMonitorTimerTick;
-            _monitorTimer.Start();
 
             // Begin only after the tray message loop is already running.
             _uiInvoker.BeginInvoke(new Action(() => ApplyWallpaper(_settings.ResolveWallpaperPath(_baseDir))));
@@ -484,6 +478,7 @@ namespace LiteWebWallpaper
             _pendingBrowser?.Dispose();
             _pendingBrowser = null;
             _pendingWallpaperPath = null;
+            if (_staticMode && !_exiting) _monitorTimer.Stop();
         }
 
         private void SaveWallpaperPath(string path)
@@ -542,6 +537,7 @@ namespace LiteWebWallpaper
                     _browser.Stop();
                     _mouseHook.UpdateTargets(null, null);
                     _staticMode = true;
+                    _monitorTimer.Stop();
                     SaveWallpaperPath(resolvedPathOrUrl);
                     _desktopHost.RefreshDesktop();
                 }
@@ -559,6 +555,7 @@ namespace LiteWebWallpaper
                 CancelPendingWallpaper();
                 ShowBalloon("Ошибка запуска", error);
             }
+            else _monitorTimer.Start();
             SyncPauseState();
         }
 
@@ -605,19 +602,19 @@ namespace LiteWebWallpaper
             }
 
             if (!_browser.IsRunning) _mouseHook.UpdateTargets(null, null);
-            else if (_browser.RenderHwnd == IntPtr.Zero || !NativeMethods.IsWindow(_browser.RenderHwnd))
+            else if (_browser.UsesWebRenderer && (_browser.RenderHwnd == IntPtr.Zero || !NativeMethods.IsWindow(_browser.RenderHwnd)))
             {
                 _browser.RefreshRenderHwnd();
                 _mouseHook.UpdateTargets(_desktopHost, _browser);
             }
             if (_staticMode && _pendingBrowser == null) return;
 
-            Rectangle bounds = DesktopHost.GetTargetMonitorBounds(_settings.MonitorIndex);
-            bool shouldAutoPause = PowerOptimizer.ShouldPause(
-                bounds,
-                _settings.AutoPauseFullscreen,
-                _settings.AutoPauseMaximized,
-                _browser.BrowserHwnd);
+            bool shouldAutoPause = (_settings.AutoPauseFullscreen || _settings.AutoPauseMaximized) &&
+                PowerOptimizer.ShouldPause(
+                    DesktopHost.GetTargetMonitorBounds(_settings.MonitorIndex),
+                    _settings.AutoPauseFullscreen,
+                    _settings.AutoPauseMaximized,
+                    _browser.BrowserHwnd);
 
             if (shouldAutoPause != _autoPaused)
             {

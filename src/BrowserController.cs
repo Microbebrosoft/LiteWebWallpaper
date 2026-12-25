@@ -25,6 +25,7 @@ internal sealed class BrowserController : IDisposable
     public IntPtr BrowserHwnd { get; private set; }
     public IntPtr RenderHwnd { get; private set; }
     public bool IsRunning => _process != null && !_process.HasExited && _ready;
+    public bool UsesWebRenderer { get; private set; }
 
     public BrowserController(DesktopHost desktop, string baseDir)
     {
@@ -47,6 +48,7 @@ internal sealed class BrowserController : IDisposable
     public bool Start(string path, Rectangle bounds, bool mute, bool paused, int fps, out string error)
     {
         Stop(); _stopped = false; _failures = 0;
+        UsesWebRenderer = Formats.IsWeb(path);
         _options = new(path, bounds, mute, paused, fps, false, "");
         return Launch(out error);
     }
@@ -192,7 +194,7 @@ internal sealed class BrowserController : IDisposable
     public void RefreshRenderHwnd()
     {
         RenderHwnd = IntPtr.Zero;
-        if (BrowserHwnd == IntPtr.Zero || !NativeMethods.IsWindow(BrowserHwnd)) return;
+        if (!UsesWebRenderer || BrowserHwnd == IntPtr.Zero || !NativeMethods.IsWindow(BrowserHwnd)) return;
         // Only forward click events to the Chromium render widget; videos don't need input.
         NativeMethods.EnumChildWindows(BrowserHwnd, (child, _) =>
         {

@@ -36,7 +36,7 @@ internal static class RendererWorker
                 scheme = new WallpaperScheme(options.Path);
                 var settings = new CefSettings
                 {
-                    BrowserSubprocessPath = Application.ExecutablePath,
+                    BrowserSubprocessPath = Path.Combine(AppContext.BaseDirectory, "CefSharp.BrowserSubprocess.exe"),
                     RootCachePath = Path.Combine(options.SessionDir, "cef"),
                     LogFile = Path.Combine(options.SessionDir, "chromium.log"),
                     LogSeverity = LogSeverity.Warning,
@@ -48,12 +48,21 @@ internal static class RendererWorker
                 settings.CefCommandLineArgs["disable-background-networking"] = "1";
                 settings.CefCommandLineArgs["disable-component-update"] = "1";
                 settings.CefCommandLineArgs["disable-extensions"] = "1";
+                settings.CefCommandLineArgs["disable-component-extensions-with-background-pages"] = "1";
+                settings.CefCommandLineArgs["disable-features"] = "SpareRendererForSitePerProcess";
+                settings.CefCommandLineArgs["renderer-process-limit"] = "1";
                 settings.CefCommandLineArgs["disable-sync"] = "1";
                 settings.CefCommandLineArgs["disable-backgrounding-occluded-windows"] = "1";
                 if (options.SoftwareGpu)
                 {
                     settings.CefCommandLineArgs["disable-gpu"] = "1";
                     settings.CefCommandLineArgs["disable-gpu-compositing"] = "1";
+                }
+                else
+                {
+                    // Keep page scripts isolated. Recovery uses Chromium's default service layout.
+                    settings.CefCommandLineArgs["in-process-gpu"] = "1";
+                    settings.CefCommandLineArgs["enable-features"] = "NetworkServiceInProcess2";
                 }
                 settings.RegisterScheme(new CefCustomScheme { SchemeName = "https", DomainName = WallpaperScheme.Host,
                     IsSecure = true, SchemeHandlerFactory = scheme });

@@ -10,14 +10,18 @@ if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
 }
 $dist = Join-Path $root 'dist'
 $publish = Join-Path $dist 'portable'
-$zip = Join-Path $dist "LiteWebWallpaper-$version-Portable-win-x64.zip"
-$setup = Join-Path $dist "LiteWebWallpaper-$version-Setup-win-x64.exe"
+$zip = Join-Path $dist 'LiteWebWallpaper.zip'
+$setup = Join-Path $dist 'LiteWebWallpaper-Setup.exe'
 if (Test-Path $dist) { Remove-Item -Recurse -Force $dist }
 New-Item $dist -ItemType Directory | Out-Null
 dotnet publish LiteWebWallpaper.csproj -c Release -r win-x64 --self-contained true -o $publish
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
-# LibVLC package includes all architectures; ship just the x64 one.
-foreach ($arch in @('win-x86','win-arm64')) { Remove-Item (Join-Path $publish "libvlc\$arch") -Recurse -Force -ErrorAction SilentlyContinue }
+foreach ($locale in 'ru','en-US','en-GB') {
+  if (-not (Test-Path -LiteralPath (Join-Path $publish "locales\$locale.pak"))) { throw "Missing CEF locale: $locale" }
+}
+if (Get-ChildItem (Join-Path $publish 'locales') -Filter '*.pak' | Where-Object BaseName -NotMatch '^(ru|en-US|en-GB)(_|$)') {
+  throw 'Unexpected CEF language pack.'
+}
 Get-ChildItem -LiteralPath $publish -Recurse -File | Where-Object { $_.Extension -in '.pdb','.lib' } | Remove-Item -Force
 if (Get-ChildItem -LiteralPath $publish -Recurse -File | Where-Object { $_.Extension -in '.pdb','.lib' }) {
   throw 'Debug symbols or import libraries remain in the publish directory.'
@@ -46,7 +50,9 @@ if (-not $VCRedistDir -or -not (Test-Path (Join-Path $VCRedistDir 'vcruntime140.
   throw 'Specify -VCRedistDir pointing to an official x64 Microsoft.VC*.CRT redistribution directory.'
 }
 Copy-Item (Join-Path $VCRedistDir '*.dll') $publish
-foreach ($f in @('LiteWebWallpaper.exe','coreclr.dll','libcef.dll','CefSharp.Core.Runtime.dll','vcruntime140.dll','msvcp140.dll','libvlc\win-x64\libvlc.dll')) {
+foreach ($f in @('LiteWebWallpaper.exe','coreclr.dll','libcef.dll','CefSharp.Core.Runtime.dll',
+                 'CefSharp.BrowserSubprocess.exe','CefSharp.BrowserSubprocess.runtimeconfig.json',
+                 'vcruntime140.dll','msvcp140.dll','libvlc\win-x64\libvlc.dll')) {
   if (-not (Test-Path (Join-Path $publish $f))) { throw "Missing $f" }
 }
 # Include the exact dependency license notices from the restored packages.

@@ -38,6 +38,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           path: |
-            dist/LiteWebWallpaper-*-Portable-win-x64.zip
-            dist/LiteWebWallpaper-*-Setup-win-x64.exe
+            dist/LiteWebWallpaper.zip
+            dist/LiteWebWallpaper-Setup.exe
             dist/SHA256SUMS.txt
